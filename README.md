@@ -21,6 +21,9 @@ configured vision model.
 -   The application sends text prompts to the configured Groq model.
 -   The sidebar Web Search toggle enables Groq browser search for current
     information.
+-   Browser search is used automatically only when relevant.
+-   If the primary model quota is exhausted, text chat falls back to
+    `llama-3.3-70b-versatile`.
 -   AI-generated responses are displayed in the chat.
 -   Follow-up questions can be asked during a conversation.
 

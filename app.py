@@ -4,6 +4,7 @@ import json
 import base64
 import mimetypes
 import uuid
+import re
 import cv2
 import streamlit as st
 
@@ -21,6 +22,7 @@ load_dotenv()
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 
 TEXT_MODEL = "openai/gpt-oss-20b"
+TEXT_FALLBACK_MODEL = "llama-3.3-70b-versatile"
 VISION_MODEL = "qwen/qwen3.8-27b"
 AUDIO_MODEL = "whisper-large-v3"
 
@@ -168,7 +170,7 @@ def ask_text_model(messages, web_search_enabled):
     request = {
         "model": TEXT_MODEL,
         "messages": messages,
-        "max_completion_tokens": 2048
+        "max_completion_tokens": 1200
     }
 
     if web_search_enabled:
@@ -178,13 +180,52 @@ def ask_text_model(messages, web_search_enabled):
                 "type": "browser_search"
             }
         ]
-        request["tool_choice"] = "required"
+        request["tool_choice"] = "auto"
 
-    response = client.chat.completions.create(
-        **request
-    )
+    try:
 
-    return response.choices[0].message.content
+        response = client.chat.completions.create(
+            **request
+        )
+
+        return response.choices[0].message.content
+
+    except Exception as error:
+
+        error_text = str(error)
+
+        if (
+            getattr(error, "status_code", None) == 429
+            or "429" in error_text
+            or "rate_limit" in error_text.lower()
+        ):
+
+            try:
+
+                fallback_response = client.chat.completions.create(
+                    model=TEXT_FALLBACK_MODEL,
+                    messages=messages,
+                    max_completion_tokens=1200
+                )
+
+                answer = fallback_response.choices[0].message.content
+
+                return (
+                    f"{answer}\n\n"
+                    "_Note: The primary model reached its quota; "
+                    f"this response uses `{TEXT_FALLBACK_MODEL}` "
+                    "and web search is unavailable for this response._"
+                )
+
+            except Exception:
+
+                raise RuntimeError(
+                    "Groq daily token quota exhausted. "
+                    "Wait for the displayed retry time or upgrade "
+                    "the Groq account billing tier."
+                ) from error
+
+        raise
 
 
 # -----------------------------------------
@@ -784,7 +825,45 @@ if submission:
 
                 except Exception as error:
 
-                    st.error(f"AI API Error: {error}")
+                    error_text = str(error)
+
+                    if (
+                        getattr(error, "status_code", None) == 429
+                        or "429" in error_text
+                        or "rate_limit" in error_text.lower()
+                        or "daily token quota exhausted" in error_text.lower()
+                    ):
+
+                        retry_match = re.search(
+                            r"try again in ([^.]+)",
+                            error_text,
+                            re.IGNORECASE
+                        )
+
+                        retry_text = ""
+
+                        if retry_match:
+                            retry_text = (
+                                f" The reported wait time is "
+                                f"{retry_match.group(1).strip()}."
+                            )
+
+                        st.warning(
+                            "Groq daily token quota reached."
+                            f"{retry_text} "
+                            "Please wait before retrying or update the "
+                            "Groq account billing tier."
+                        )
+
+                        st.link_button(
+                            "Open Groq Billing",
+                            "https://console.groq.com/settings/billing",
+                            use_container_width=True
+                        )
+
+                    else:
+
+                        st.error(f"AI API Error: {error}")
 
                     print(
                         "API ERROR:",
