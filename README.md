@@ -9,9 +9,9 @@ application uses the Groq API for AI-powered text responses, image
 understanding, and audio transcription. OpenCV is used for video frame
 processing, while Streamlit provides the interactive web interface.
 
-The current version focuses only on the existing multimodal features.
-Real-time web search, latest news retrieval, Tavily integration, and
-Gemini integration are not included.
+The text assistant includes Groq built-in browser search for recent and
+real-time information. Image and video analysis continue to use the
+configured vision model.
 
 ## Main Features
 
@@ -19,6 +19,8 @@ Gemini integration are not included.
 
 -   Users can type questions and prompts in the chat interface.
 -   The application sends text prompts to the configured Groq model.
+-   The sidebar Web Search toggle enables Groq browser search for current
+    information.
 -   AI-generated responses are displayed in the chat.
 -   Follow-up questions can be asked during a conversation.
 

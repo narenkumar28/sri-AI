@@ -163,11 +163,25 @@ def transcribe_audio(audio_bytes, filename):
 # TEXT CHAT
 # -----------------------------------------
 
-def ask_text_model(messages):
+def ask_text_model(messages, web_search_enabled):
+
+    request = {
+        "model": TEXT_MODEL,
+        "messages": messages,
+        "max_completion_tokens": 2048
+    }
+
+    if web_search_enabled:
+
+        request["tools"] = [
+            {
+                "type": "browser_search"
+            }
+        ]
+        request["tool_choice"] = "required"
 
     response = client.chat.completions.create(
-        model=TEXT_MODEL,
-        messages=messages
+        **request
     )
 
     return response.choices[0].message.content
@@ -284,6 +298,15 @@ with st.sidebar:
 
     st.divider()
 
+    web_search_enabled = st.toggle(
+        "🌐 Web Search",
+        value=True,
+        help=(
+            "Allow Groq browser search for recent and "
+            "real-time information in text chats."
+        )
+    )
+
     if st.button("🗑️ Clear Chat", use_container_width=True):
 
         st.session_state.messages = []
@@ -307,8 +330,8 @@ with st.sidebar:
 st.title("🤖 AI-Powered Multimodal Assistant")
 
 st.caption(
-    "Chat with AI, upload images, videos or audio, "
-    "and interact with your media."
+    "Chat with AI, search the latest web information, "
+    "and upload images, videos or audio."
 )
 
 st.divider()
@@ -718,7 +741,11 @@ if submission:
                                 "role": "system",
                                 "content": (
                                     "You are a helpful AI assistant. "
-                                    "Give clear, accurate and friendly answers."
+                                    "Give clear, accurate and friendly answers. "
+                                    "For web-search answers, prefer recent "
+                                    "information, mention when information is "
+                                    "time-sensitive, and keep the search "
+                                    "citations supplied by the browser tool."
                                 )
                             }
                         ] + st.session_state.messages
@@ -739,7 +766,10 @@ if submission:
 
                         else:
 
-                            answer = ask_text_model(api_messages)
+                            answer = ask_text_model(
+                                api_messages,
+                                web_search_enabled
+                            )
 
                     st.markdown(answer)
 
